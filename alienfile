@@ -1,0 +1,75 @@
+use strict;
+use warnings;
+use alienfile;
+use File::Copy qw(copy);
+use File::Path qw(make_path);
+use File::Spec;
+
+# A system package must provide both core and debugger through this module.
+# Upstream currently supplies CMake metadata but not a .pc file.
+plugin 'PkgConfig' => (
+    pkg_name      => 'rmlui',
+    exact_version => '6.3',
+);
+
+share {
+    start_url 'https://github.com/mikke89/RmlUi/archive/refs/tags/6.3.tar.gz';
+    # Published by xmake-repo in packages/r/rmlui/xmake.lua.
+    digest SHA256 => 'd977298bb6147610e5984d5db85ddf284020d655a8713913f6982074f1dbdede';
+    plugin 'Download';
+    plugin 'Extract' => 'tar.gz';
+    plugin 'Build::CMake';
+    meta_prop->{out_of_source} = 1;
+
+    build [
+        [ '%{cmake}', @{ meta->prop->{plugin_build_cmake}{args} },
+          '-DCMAKE_BUILD_TYPE=Release',
+          '-DBUILD_SHARED_LIBS=OFF',
+          '-DCMAKE_POSITION_INDEPENDENT_CODE=ON',
+          '-DCMAKE_INSTALL_LIBDIR=lib',
+          '-DBUILD_TESTING=OFF',
+          '-DRMLUI_SAMPLES=OFF',
+          '-DRMLUI_LUA_BINDINGS=OFF',
+          '-DRMLUI_SVG_PLUGIN=OFF',
+          '-DRMLUI_LOTTIE_PLUGIN=OFF',
+          '-DRMLUI_FONT_ENGINE=freetype',
+          '%{.install.extract}' ],
+        '%{make}',
+        '%{make} install',
+    ];
+
+    after build => sub {
+        my ($build) = @_;
+        my $prefix = $build->install_prop->{prefix};
+        my $source = $build->install_prop->{extract};
+        my $pcdir = File::Spec->catdir($prefix, 'lib', 'pkgconfig');
+        my $licenses = File::Spec->catdir($prefix, 'share', 'licenses', 'RmlUi');
+        make_path($pcdir, $licenses);
+        for my $entry (
+            ['LICENSE.txt', 'LICENSE.txt'],
+            ['Include/RmlUi/Core/Containers/LICENSE.txt', 'LICENSE.Core.ThirdParty.txt'],
+            ['Source/Debugger/LICENSE.txt', 'LICENSE.Debugger.ThirdParty.txt'],
+        ) {
+            copy(File::Spec->catfile($source, split m{/}, $entry->[0]),
+                 File::Spec->catfile($licenses, $entry->[1]))
+                or die "Cannot install $entry->[0]: $!";
+        }
+
+        # This metadata describes our static build, not arbitrary upstream builds.
+        # C++ compilation/linking must use the same toolchain as RmlUi.
+        open my $pc, '>', File::Spec->catfile($pcdir, 'rmlui.pc') or die $!;
+        print {$pc} <<'PC';
+prefix=${pcfiledir}/../..
+libdir=${prefix}/lib
+includedir=${prefix}/include
+
+Name: RmlUi
+Description: RmlUi core and debugger
+Version: 6.3
+Requires: freetype2
+Libs: -L${libdir} -lrmlui_debugger -lrmlui
+Cflags: -I${includedir} -DRMLUI_STATIC_LIB -std=c++17
+PC
+        close $pc or die $!;
+    };
+};

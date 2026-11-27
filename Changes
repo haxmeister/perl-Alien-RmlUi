@@ -1,0 +1,5 @@
+Revision history for Alien-RmlUi
+
+0.01  (unreleased)
+    - Initial RmlUi 6.3 source build with core, debugger and FreeType.
+    - Add pkg-config discovery and native C++ XS smoke tests.

@@ -1,0 +1,27 @@
+name: Native build
+on: [push, pull_request]
+jobs:
+  share:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      ALIEN_INSTALL_TYPE: share
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: '5.40'
+      - name: Native prerequisites (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libfreetype-dev
+      - name: Native prerequisites (macOS)
+        if: runner.os == 'macOS'
+        run: brew install cmake pkgconf freetype
+      - run: cpanm --installdeps .
+      - run: perl Makefile.PL
+      - run: make
+      - run: make test
