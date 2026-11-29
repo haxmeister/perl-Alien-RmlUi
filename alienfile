@@ -75,7 +75,8 @@ int main() {
 CPP
     my $bin = File::Spec->catdir($dir, 'build');
     return if system($cmake, '-S', $dir, '-B', $bin, '-G', 'Unix Makefiles',
-        '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_CXX_FLAGS_RELEASE:STRING=') != 0;
+        '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_CXX_FLAGS_RELEASE:STRING=',
+        '-DCMAKE_LINK_DEPENDS_USE_LINKER=OFF') != 0;
     return if system($cmake, '--build', $bin, '--config', 'Release') != 0;
     return if system(File::Spec->catfile($bin, 'rmlui_probe')) != 0;
 
@@ -114,6 +115,10 @@ CPP
             push @dirs, $arg;
         } elsif ($arg =~ /^-l./) {
             push @libs, $arg;
+        } elsif ($arg =~ /^-Wl,--dependency-file(?:=|,)/) {
+            # CMake's dependency tracking is local to the probe build.
+            # Never export a linker output path to a downstream consumer.
+            next;
         } elsif ($arg =~ /^(?:-Wl,|-pthread$|-fuse-ld=)/) {
             push @options, $arg;
         } else {
