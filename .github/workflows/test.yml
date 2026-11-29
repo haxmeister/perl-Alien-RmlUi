@@ -30,6 +30,24 @@ jobs:
         run: |
           mv "$RUNNER_TEMP/rmlui-perl" "$RUNNER_TEMP/rmlui-relocated"
           perl tools/test-installed.pl "$RUNNER_TEMP/rmlui-relocated"
+      - name: Verify CPAN archive and disttest (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          make dist
+          tar -xzf Alien-RmlUi-0.01.tar.gz -C "$RUNNER_TEMP"
+          perl -MCPAN::Meta -e 'my $m = CPAN::Meta->load_file(shift); die "wrong distribution name or version" unless $m->name eq "Alien-RmlUi" && $m->version eq "0.01"; die "missing configure prerequisite" unless $m->effective_prereqs->requirements_for("configure", "requires")->requirements_for_module("Alien::Build::MM")' "$RUNNER_TEMP/Alien-RmlUi-0.01/META.json"
+          make disttest
+      - name: Test independent pkg-config discovery
+        run: |
+          prefix="$RUNNER_TEMP/rmlui-relocated"
+          share=$(PERL5LIB="$prefix/lib/perl5:${PERL5LIB:-}" perl -MAlien::RmlUi -e 'print Alien::RmlUi->dist_dir')
+          make realclean
+          export ALIEN_INSTALL_TYPE=system
+          export PKG_CONFIG_PATH="$share/lib/pkgconfig"
+          perl Makefile.PL
+          make
+          perl -Mblib -MAlien::RmlUi -e 'die "not pkg-config discovery" unless Alien::RmlUi->install_type eq "system" && (Alien::RmlUi->runtime_prop->{discovery} // "") ne "cmake"'
+          make test
       - name: Test upstream CMake-only discovery (Linux)
         if: runner.os == 'Linux'
         run: |

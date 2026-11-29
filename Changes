@@ -5,3 +5,6 @@ Revision history for Alien-RmlUi
     - Add pkg-config discovery and native C++ XS smoke tests.
     - Probe upstream CMake packages on Linux when pkg-config is absent.
     - Add isolated installed-distribution and relocation tests to CI.
+    - Preserve upstream and third-party license notices.
+    - Report missing FreeType development prerequisites before CMake builds.
+    - Exercise independent pkg-config discovery and CPAN packaging in CI.

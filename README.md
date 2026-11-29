@@ -2,7 +2,8 @@
 
 Find or build the RmlUi C++ user interface library for Perl distributions.
 
-**Development status:** Initial implementation; not yet released to CPAN.
+**Development status:** v0.01 release candidate. Bundled builds, relocation and
+CMake discovery have been tested on Linux. Other platforms are not yet verified.
 
 ## Requirements
 
@@ -21,9 +22,11 @@ On macOS: `brew install cmake pkgconf freetype` and Xcode command-line tools.
     make
     make test
 
-For a fresh build from the pinned source release, set ALIEN_INSTALL_TYPE=share
-when configuring. For a compatible existing rmlui.pc, ALIEN_INSTALL_TYPE=system
-requires a system install. The system .pc must describe both the core and debugger and their dependencies.
+By default, an existing compatible native installation is preferred. Set
+`ALIEN_INSTALL_TYPE=share` to force a build from the pinned source release,
+or `ALIEN_INSTALL_TYPE=system` to require an existing native installation.
+For pkg-config discovery, `rmlui.pc` must describe RmlUi 6.3 core, debugger
+and their dependencies. Set `PKG_CONFIG_PATH` for a nonstandard native prefix.
 On Linux, if pkg-config discovery fails, the build also tries upstream's
 CMake package using a C++17 compile/link/run probe. Set `CMAKE_PREFIX_PATH`
 or `RmlUi_DIR` for a nonstandard native install. This fallback requires
@@ -46,10 +49,35 @@ The script runs the native tests from a temporary working directory and
 checks that the module and native share directory are loaded from the
 new installation rather than the source tree.
 
-FreeType remains a system development dependency: no suitable published
-Alien::FreeType distribution has been identified. Building FreeType as a
-separate Alien distribution is a possible follow-up, not a prerequisite
-implemented here.
+FreeType remains a system development dependency. If the bundled build
+cannot find it, install the development package listed above and check
+`pkg-config --modversion freetype2`. A custom FreeType installation may
+require both `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH`.
+
+## Release verification
+
+After the installed/relocation test above, reuse that native installation
+to check the pkg-config system discovery path:
+
+    native=$(PERL5LIB="$prefix-relocated/lib/perl5:${PERL5LIB:-}" \
+        perl -MAlien::RmlUi -e 'print Alien::RmlUi->dist_dir')
+    make realclean
+    ALIEN_INSTALL_TYPE=system PKG_CONFIG_PATH="$native/lib/pkgconfig" perl Makefile.PL
+    make
+    make test
+    make alien_prop_runtime
+
+The reported installation type must be system, with nonempty compiler and
+linker flags. The CMake-only discovery path is tested separately in CI.
+
+To verify the CPAN distribution from a clean source-build configuration:
+
+    make realclean
+    ALIEN_INSTALL_TYPE=share perl Makefile.PL
+    make dist
+    ALIEN_INSTALL_TYPE=share make disttest
+
+This tests a fresh unpacked distribution and may rebuild RmlUi.
 
 ## Usage
 

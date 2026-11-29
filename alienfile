@@ -162,6 +162,19 @@ share {
     # Alien::Build relocates the flags to the installed share directory.
     meta_prop->{destdir} = 0;
 
+    before build => sub {
+        # Fail before invoking CMake with a missing font dependency.
+        require File::Which;
+        my $pkg = $ENV{PKG_CONFIG} || File::Which::which('pkgconf')
+            || File::Which::which('pkg-config');
+        die "RmlUi requires pkg-config (or pkgconf) for the bundled build.\n"
+            unless $pkg;
+        die "RmlUi requires FreeType development files (freetype2.pc). "
+            . "Install libfreetype-dev on Debian/Ubuntu, freetype2 on Arch, "
+            . "or freetype via Homebrew. Set PKG_CONFIG_PATH if needed.\n"
+            unless system($pkg, '--exists', 'freetype2') == 0;
+    };
+
     build [
         [ '%{cmake}', @{ meta->prop->{plugin_build_cmake}{args} },
           '-DCMAKE_BUILD_TYPE=Release',
