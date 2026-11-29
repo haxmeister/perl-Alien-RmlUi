@@ -8,3 +8,4 @@ alienfile
 lib/Alien/RmlUi.pm
 t/00-load.t
 t/01-native.t
+tools/test-installed.pl
