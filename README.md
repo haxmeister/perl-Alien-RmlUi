@@ -2,8 +2,9 @@
 
 Find or build the RmlUi C++ user interface library for Perl distributions.
 
-**Development status:** v0.01 release candidate. Bundled builds, relocation and
-CMake discovery have been tested on Linux. Other platforms are not yet verified.
+**Version:** 0.01. Bundled builds, pkg-config and CMake system discovery,
+installation relocation, and distribution packaging have been tested on Linux.
+Other platforms are not yet verified.
 
 ## Requirements
 
