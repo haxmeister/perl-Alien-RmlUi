@@ -23,8 +23,33 @@ On macOS: `brew install cmake pkgconf freetype` and Xcode command-line tools.
 
 For a fresh build from the pinned source release, set ALIEN_INSTALL_TYPE=share
 when configuring. For a compatible existing rmlui.pc, ALIEN_INSTALL_TYPE=system
-requires a system install. Upstream CMake-only discovery is not implemented yet.
-The system .pc must describe both the core and debugger and their dependencies.
+requires a system install. The system .pc must describe both the core and debugger and their dependencies.
+On Linux, if pkg-config discovery fails, the build also tries upstream's
+CMake package using a C++17 compile/link/run probe. Set `CMAKE_PREFIX_PATH`
+or `RmlUi_DIR` for a nonstandard native install. This fallback requires
+CMake 3.16+ on PATH and a GNU-style linker; other platforms fall back to
+pkg-config or a share build. A failed probe falls back to a share build
+unless a system install was explicitly requested.
+
+## Installed and relocation test
+
+    prefix=$(mktemp -d)
+    make realclean
+    ALIEN_INSTALL_TYPE=share perl Makefile.PL INSTALL_BASE="$prefix"
+    make
+    make test
+    make install
+    mv "$prefix" "$prefix-relocated"
+    perl tools/test-installed.pl "$prefix-relocated"
+
+The script runs the native tests from a temporary working directory and
+checks that the module and native share directory are loaded from the
+new installation rather than the source tree.
+
+FreeType remains a system development dependency: no suitable published
+Alien::FreeType distribution has been identified. Building FreeType as a
+separate Alien distribution is a possible follow-up, not a prerequisite
+implemented here.
 
 ## Usage
 
