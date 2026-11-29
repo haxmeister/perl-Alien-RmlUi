@@ -7,6 +7,22 @@ use File::Spec;
 use File::Temp ();
 use Text::ParseWords ();
 
+# Register the CMake gather BEFORE PkgConfig's command-sequence gather.
+# A command-sequence hook can return success after its internal probe
+# mismatch has been consumed by another hook. The code hook below instead
+# throws on a non-CMake installation, allowing PkgConfig to gather normally.
+sys {
+    gather sub {
+        my ($build) = @_;
+        my $config = $build->install_prop->{rmlui_cmake}
+            or die 'CMake system discovery did not return configuration';
+        for my $key (keys %$config) {
+            $build->runtime_prop->{$key} = $config->{$key};
+        }
+        return 1;
+    };
+};
+
 # A system package must provide both core and debugger through this module.
 # Upstream currently supplies CMake metadata but not a .pc file.
 plugin 'PkgConfig' => (
@@ -127,15 +143,6 @@ probe sub {
     my $config = rmlui_cmake_probe($build) or return 'share';
     $build->install_prop->{rmlui_cmake} = $config;
     return 'system';
-};
-
-sys {
-    gather sub {
-        my ($build) = @_;
-        my $config = $build->install_prop->{rmlui_cmake}
-            or die 'CMake system discovery did not return configuration';
-        @{$build->runtime_prop}{keys %$config} = values %$config;
-    };
 };
 
 share {
