@@ -76,7 +76,7 @@ CPP
     my $flags = $read->('flags.make');
     my @cflags;
     for my $key (qw(CXX_DEFINES CXX_INCLUDES CXX_FLAGS)) {
-        my ($value) = $flags =~ /^\Q$key\E\s*=\s*(.*)$/m;
+        my ($value) = $flags =~ /^\Q$key\E[ \t]*=[ \t]*(.*)$/m;
         push @cflags, Text::ParseWords::shellwords($value // '');
     }
     push @cflags, '-std=c++17' unless grep /^-std=/, @cflags;
