@@ -7,8 +7,9 @@ my $abmm = Alien::Build::MM->new;
 
 WriteMakefile($abmm->mm_args(
     NAME             => 'Alien::RmlUi',
+    DISTNAME         => 'Alien-RmlUi',
     VERSION_FROM     => 'lib/Alien/RmlUi.pm',
-    ABSTRACT_FROM    => 'lib/Alien/RmlUi.pm',
+    ABSTRACT         => 'Find or build the RmlUi C++ user interface library',
     AUTHOR           => 'Joshua S. Day',
     LICENSE          => 'mit',
     MIN_PERL_VERSION => '5.016',
