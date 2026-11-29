@@ -26,7 +26,8 @@ By default, an existing compatible native installation is preferred. Set
 `ALIEN_INSTALL_TYPE=share` to force a build from the pinned source release,
 or `ALIEN_INSTALL_TYPE=system` to require an existing native installation.
 For pkg-config discovery, `rmlui.pc` must describe RmlUi 6.3 core, debugger
-and their dependencies. Set `PKG_CONFIG_PATH` for a nonstandard native prefix.
+and their dependencies. Export `PKG_CONFIG_PATH` for a nonstandard native
+prefix and keep it set through configuration and make.
 On Linux, if pkg-config discovery fails, the build also tries upstream's
 CMake package using a C++17 compile/link/run probe. Set `CMAKE_PREFIX_PATH`
 or `RmlUi_DIR` for a nonstandard native install. This fallback requires
@@ -62,10 +63,11 @@ to check the pkg-config system discovery path:
     native=$(PERL5LIB="$prefix-relocated/lib/perl5:${PERL5LIB:-}" \
         perl -MAlien::RmlUi -e 'print Alien::RmlUi->dist_dir')
     make realclean
-    ALIEN_INSTALL_TYPE=system PKG_CONFIG_PATH="$native/lib/pkgconfig" perl Makefile.PL
-    make
-    make test
-    make alien_prop_runtime
+    (
+        export PKG_CONFIG_PATH="$native/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+        ALIEN_INSTALL_TYPE=system perl Makefile.PL &&
+        make && make test && make alien_prop_runtime
+    )
 
 The reported installation type must be system, with nonempty compiler and
 linker flags. The CMake-only discovery path is tested separately in CI.
