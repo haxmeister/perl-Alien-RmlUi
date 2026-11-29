@@ -2,19 +2,18 @@
 
 Find or build the RmlUi C++ user interface library for Perl distributions.
 
-**Version:** 0.01. Bundled builds, pkg-config and CMake system discovery,
-installation relocation, and distribution packaging have been tested on Linux.
-Other platforms are not yet verified.
+**Development status:** 0.02 adds Alien::FreeType integration.
 
 ## Requirements
 
 - Perl 5.16 or later, a C++17 compiler compatible with the consuming XS module.
-- FreeType development files and pkg-config (including freetype2.pc).
+- Alien::FreeType 0.01 or later (installs FreeType when necessary).
+- pkg-config or pkgconf.
 - CMake (managed by Alien::Build's CMake plugin).
 
-On Debian/Ubuntu: `sudo apt install build-essential cmake pkg-config libfreetype-dev`.
-On Arch Linux: `sudo pacman -S base-devel cmake freetype2 pkgconf`.
-On macOS: `brew install cmake pkgconf freetype` and Xcode command-line tools.
+On Debian/Ubuntu: `sudo apt install build-essential cmake pkg-config`.
+On Arch Linux: `sudo pacman -S base-devel cmake pkgconf`.
+On macOS: `brew install cmake pkgconf` and Xcode command-line tools.
 
 ## Build and test
 
@@ -51,10 +50,11 @@ The script runs the native tests from a temporary working directory and
 checks that the module and native share directory are loaded from the
 new installation rather than the source tree.
 
-FreeType remains a system development dependency. If the bundled build
-cannot find it, install the development package listed above and check
-`pkg-config --modversion freetype2`. A custom FreeType installation may
-require both `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH`.
+Alien::FreeType provides the FreeType dependency. To test the bundled
+native dependency chain, first install Alien::FreeType with
+`ALIEN_INSTALL_TYPE=share` and then build Alien::RmlUi with the same setting.
+If both are installed under the same INSTALL_BASE, the relocation test
+can move both together. Native system dependencies remain optional.
 
 ## Release verification
 
@@ -66,12 +66,13 @@ to check the pkg-config system discovery path:
     make realclean
     (
         export PKG_CONFIG_PATH="$native/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+        # For a bundled FreeType, also include its lib/pkgconfig directory.
         ALIEN_INSTALL_TYPE=system perl Makefile.PL &&
         make && make test && make alien_prop_runtime
     )
 
 The reported installation type must be system, with nonempty compiler and
-linker flags. The CMake-only discovery path is tested separately in CI.
+linker flags. The CMake-only discovery path is tested separately in CI using system FreeType.
 
 To verify the CPAN distribution from a clean source-build configuration:
 
@@ -91,7 +92,7 @@ This tests a fresh unpacked distribution and may rebuild RmlUi.
 
 Use a C++ compiler and linker for consuming XS distributions. The share build
 uses static position-independent libraries so the XS module does not need to
-locate RmlUi shared libraries at runtime. FreeType remains a system dependency.
+locate RmlUi shared libraries at runtime. FreeType is supplied by Alien::FreeType for the bundled build.
 The native smoke test builds and loads an XS module that calls both libraries.
 
 This distribution does not expose a Perl UI API. Rendering, input and event

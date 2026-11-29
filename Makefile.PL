@@ -17,7 +17,10 @@ WriteMakefile($abmm->mm_args(
         'ExtUtils::MakeMaker' => '7.12',
         'Alien::Build::MM'   => '2.84',
     },
-    PREREQ_PM => { 'Alien::Base' => '2.84' },
+    PREREQ_PM => {
+        'Alien::Base'     => '2.84',
+        'Alien::FreeType' => '0.01',
+    },
     TEST_REQUIRES => {
         'Test::Alien::CPP' => '1.04',
         'Test2::V0'       => 0,

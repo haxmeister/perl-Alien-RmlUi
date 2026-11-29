@@ -1,5 +1,9 @@
 Revision history for Alien-RmlUi
 
+0.02  (unreleased)
+    - Use Alien::FreeType for bundled RmlUi builds.
+    - Preserve FreeType dependency flags and support independent relocation.
+
 0.01  2026-11-28
     - Initial RmlUi 6.3 source build with core, debugger and FreeType.
     - Add pkg-config discovery and native C++ XS smoke tests.

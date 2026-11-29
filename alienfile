@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 use alienfile;
+use Config;
 use File::Copy qw(copy);
 use File::Path qw(make_path);
 use File::Spec;
@@ -151,6 +152,7 @@ probe sub {
 };
 
 share {
+    requires 'Alien::FreeType' => '0.01';
     start_url 'https://github.com/mikke89/RmlUi/archive/refs/tags/6.3.tar.gz';
     # Published by xmake-repo in packages/r/rmlui/xmake.lua.
     digest SHA256 => 'd977298bb6147610e5984d5db85ddf284020d655a8713913f6982074f1dbdede';
@@ -163,16 +165,17 @@ share {
     meta_prop->{destdir} = 0;
 
     before build => sub {
-        # Fail before invoking CMake with a missing font dependency.
-        require File::Which;
-        my $pkg = $ENV{PKG_CONFIG} || File::Which::which('pkgconf')
-            || File::Which::which('pkg-config');
-        die "RmlUi requires pkg-config (or pkgconf) for the bundled build.\n"
-            unless $pkg;
-        die "RmlUi requires FreeType development files (freetype2.pc). "
-            . "Install libfreetype-dev on Debian/Ubuntu, freetype2 on Arch, "
-            . "or freetype via Homebrew. Set PKG_CONFIG_PATH if needed.\n"
-            unless system($pkg, '--exists', 'freetype2') == 0;
+        my ($build) = @_;
+        # Alien::Build supplies dependency pkg-config search paths.
+        # CMake's FindFreetype also needs the bundled native prefix.
+        if (Alien::FreeType->install_type eq 'share') {
+            my $prefix = Alien::FreeType->dist_dir;
+            $ENV{FREETYPE_ROOT} = $prefix;
+            $ENV{CMAKE_PREFIX_PATH} = join $Config{path_sep},
+                $prefix, grep { length } ($ENV{CMAKE_PREFIX_PATH} // '');
+            $build->runtime_prop->{freetype_prefix} = $prefix;
+            $build->log("Using bundled Alien::FreeType: $prefix");
+        }
     };
 
     build [
@@ -194,6 +197,16 @@ share {
 
     after build => sub {
         my ($build) = @_;
+        if (my $ft = $build->runtime_prop->{freetype_prefix}) {
+            open my $cache, '<', 'CMakeCache.txt' or die "Cannot read CMakeCache.txt: $!";
+            my $text = do { local $/; <$cache> };
+            close $cache;
+            for my $key (qw(FREETYPE_INCLUDE_DIR_freetype2 FREETYPE_INCLUDE_DIR_ft2build FREETYPE_LIBRARY_RELEASE)) {
+                my ($value) = $text =~ /^\Q$key\E:[^=]+=(.*)$/m;
+                die "CMake did not use Alien::FreeType for $key: " . ($value // 'missing') . "\n"
+                    unless defined $value && index($value, "$ft/") == 0;
+            }
+        }
         my $prefix = $build->install_prop->{prefix};
         my $source = $build->install_prop->{extract};
         my $pcdir = File::Spec->catdir($prefix, 'lib', 'pkgconfig');

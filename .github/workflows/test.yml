@@ -5,7 +5,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            freetype: system
+          - os: ubuntu-latest
+            freetype: share
+          - os: macos-latest
+            freetype: system
     runs-on: ${{ matrix.os }}
     env:
       ALIEN_INSTALL_TYPE: share
@@ -17,10 +23,24 @@ jobs:
           perl-version: '5.40'
       - name: Native prerequisites (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libfreetype-dev
+        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config
       - name: Native prerequisites (macOS)
         if: runner.os == 'macOS'
         run: brew install cmake pkgconf freetype
+      - name: System FreeType (Linux)
+        if: runner.os == 'Linux' && matrix.freetype == 'system'
+        run: sudo apt-get install -y libfreetype-dev
+      - name: Install Alien::FreeType
+        run: |
+          git clone https://github.com/haxmeister/perl-Alien-FreeType.git "$RUNNER_TEMP/alien-ft"
+          cd "$RUNNER_TEMP/alien-ft"
+          git checkout ab0e5c8e7bd1dc6e2652a4664049047c04414f6c
+          cpanm --installdeps .
+          ALIEN_INSTALL_TYPE=${{ matrix.freetype }} perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/rmlui-perl"
+          make
+          make test
+          make install
+          echo "PERL5LIB=$RUNNER_TEMP/rmlui-perl/lib/perl5:${PERL5LIB:-}" >> "$GITHUB_ENV"
       - run: cpanm --installdeps .
       - run: perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/rmlui-perl"
       - run: make
@@ -30,14 +50,16 @@ jobs:
         run: |
           mv "$RUNNER_TEMP/rmlui-perl" "$RUNNER_TEMP/rmlui-relocated"
           perl tools/test-installed.pl "$RUNNER_TEMP/rmlui-relocated"
+          echo "PERL5LIB=$RUNNER_TEMP/rmlui-relocated/lib/perl5" >> "$GITHUB_ENV"
       - name: Verify CPAN archive and disttest (Linux)
         if: runner.os == 'Linux'
         run: |
           make dist
-          tar -xzf Alien-RmlUi-0.01.tar.gz -C "$RUNNER_TEMP"
-          perl -MCPAN::Meta -e 'my $m = CPAN::Meta->load_file(shift); die "wrong distribution name or version" unless $m->name eq "Alien-RmlUi" && $m->version eq "0.01"; die "missing configure prerequisite" unless $m->effective_prereqs->requirements_for("configure", "requires")->requirements_for_module("Alien::Build::MM")' "$RUNNER_TEMP/Alien-RmlUi-0.01/META.json"
+          tar -xzf Alien-RmlUi-0.02.tar.gz -C "$RUNNER_TEMP"
+          perl -MCPAN::Meta -e 'my $m = CPAN::Meta->load_file(shift); die "wrong distribution name or version" unless $m->name eq "Alien-RmlUi" && $m->version eq "0.02"; die "missing configure prerequisite" unless $m->effective_prereqs->requirements_for("configure", "requires")->requirements_for_module("Alien::Build::MM")' "$RUNNER_TEMP/Alien-RmlUi-0.02/META.json"
           make disttest
       - name: Test independent pkg-config discovery
+        if: matrix.freetype == 'system'
         run: |
           prefix="$RUNNER_TEMP/rmlui-relocated"
           share=$(PERL5LIB="$prefix/lib/perl5:${PERL5LIB:-}" perl -MAlien::RmlUi -e 'print Alien::RmlUi->dist_dir')
@@ -49,7 +71,7 @@ jobs:
           perl -Mblib -MAlien::RmlUi -e 'die "not pkg-config discovery" unless Alien::RmlUi->install_type eq "system" && (Alien::RmlUi->runtime_prop->{discovery} // "") ne "cmake"'
           make test
       - name: Test upstream CMake-only discovery (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.freetype == 'system'
         run: |
           prefix="$RUNNER_TEMP/rmlui-relocated"
           native="$RUNNER_TEMP/native-rmlui"
