@@ -231,14 +231,19 @@ PC
         }
     };
 
-    after gather => sub {
-        my ($build) = @_;
-        my $prop = $build->runtime_prop;
-        for my $key (qw(cflags libs version)) {
-            die "RmlUi pkg-config gather did not provide $key"
-                unless defined $prop->{$key} && $prop->{$key} =~ /\S/;
-        }
-        die "Unexpected RmlUi version: $prop->{version}"
-            unless $prop->{version} eq '6.3';
-    };
+};
+
+# Both installation paths must produce usable metadata. In particular,
+# a failed pkg-config command sequence must not silently finish the build.
+after gather => sub {
+    my ($build) = @_;
+    my $prop = $build->runtime_prop;
+    for my $key (qw(cflags libs version)) {
+        die "RmlUi gather did not provide $key. "
+            . "For a custom pkg-config installation, export PKG_CONFIG_PATH "
+            . "before configuring and keep it set during make.\n"
+            unless defined $prop->{$key} && $prop->{$key} =~ /\S/;
+    }
+    die "Unexpected RmlUi version: $prop->{version}"
+        unless $prop->{version} eq '6.3';
 };
