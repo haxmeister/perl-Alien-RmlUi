@@ -1,6 +1,6 @@
 Revision history for Alien-RmlUi
 
-0.01  (unreleased)
+0.01  2026-11-28
     - Initial RmlUi 6.3 source build with core, debugger and FreeType.
     - Add pkg-config discovery and native C++ XS smoke tests.
     - Probe upstream CMake packages on Linux when pkg-config is absent.
