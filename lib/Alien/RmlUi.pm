@@ -20,7 +20,7 @@ sub _flags {
         if ($old ne $new) {
             $flags = join ' ', map {
                 my $flag = $_;
-                $flag =~ s/^(-I|-L)?\Q$old\E(?=\/|$)/($1 // '') . $new/e;
+                $flag =~ s{^(-I|-L)?\Q$old\E(?=/|$)}{($1 // '') . $new}e;
                 $flag =~ s/(\s)/\\$1/g;
                 $flag;
             } $class->split_flags($flags);
