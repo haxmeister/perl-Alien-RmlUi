@@ -8,7 +8,7 @@ alien_ok 'Alien::RmlUi';
 # Do not pass undefined flags to Test::Alien's compiler driver.
 my $cflags = Alien::RmlUi->cflags // '';
 my $libs   = Alien::RmlUi->libs // '';
-BAIL_OUT('Missing Alien::RmlUi build metadata; run a clean make first')
+bail_out('Missing Alien::RmlUi build metadata; run a clean make first')
     unless $cflags =~ /\S/ && $libs =~ /\S/;
 my $xs = do { local $/; <DATA> };
 xs_ok $xs, with_subtest {
