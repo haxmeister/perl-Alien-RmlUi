@@ -20,6 +20,9 @@ share {
     plugin 'Extract' => 'tar.gz';
     plugin 'Build::CMake';
     meta_prop->{out_of_source} = 1;
+    # Keep CMake output and generated metadata in the same staged prefix.
+    # Alien::Build relocates the flags to the installed share directory.
+    meta_prop->{destdir} = 0;
 
     build [
         [ '%{cmake}', @{ meta->prop->{plugin_build_cmake}{args} },
@@ -71,5 +74,20 @@ Libs: -L${libdir} -lrmlui_debugger -lrmlui
 Cflags: -I${includedir} -DRMLUI_STATIC_LIB -std=c++17
 PC
         close $pc or die $!;
+        for my $header ('Core.h', 'Debugger.h') {
+            my $path = File::Spec->catfile($prefix, 'include', 'RmlUi', $header);
+            die "Missing installed RmlUi header: $path" unless -f $path;
+        }
+    };
+
+    after gather => sub {
+        my ($build) = @_;
+        my $prop = $build->runtime_prop;
+        for my $key (qw(cflags libs version)) {
+            die "RmlUi pkg-config gather did not provide $key"
+                unless defined $prop->{$key} && $prop->{$key} =~ /\S/;
+        }
+        die "Unexpected RmlUi version: $prop->{version}"
+            unless $prop->{version} eq '6.3';
     };
 };
