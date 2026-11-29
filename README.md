@@ -2,7 +2,9 @@
 
 Find or build the RmlUi C++ user interface library for Perl distributions.
 
-**Development status:** 0.02 adds Alien::FreeType integration.
+**Version:** 0.02. System and bundled FreeType integration, native XS tests,
+and combined installation and relocation have been tested on Linux.
+Other platforms are not yet verified.
 
 ## Requirements
 
