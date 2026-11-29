@@ -32,9 +32,11 @@ default FreeType font engine. A C++17 compiler, compatible FreeType
 development files, and pkg-config metadata for FreeType are required.
 The consuming distribution must use a compatible C++ compiler and linker.
 
-System discovery initially supports installations with a compatible
-C<rmlui.pc> describing both libraries. An upstream CMake-only installation
-is not automatically detected yet.
+System discovery supports installations with a compatible C<rmlui.pc>
+describing both libraries. On Linux, the fallback uses the upstream CMake
+package and runs a native compile/link/initialization probe. The fallback
+requires CMake 3.16 or newer on PATH and a GNU-style linker. Set
+C<CMAKE_PREFIX_PATH> or C<RmlUi_DIR> for a nonstandard native prefix.
 
 =head1 SEE ALSO
 
