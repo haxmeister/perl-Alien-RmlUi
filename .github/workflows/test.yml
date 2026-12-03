@@ -55,8 +55,11 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           make dist
-          tar -xzf Alien-RmlUi-0.02.tar.gz -C "$RUNNER_TEMP"
-          perl -MCPAN::Meta -e 'my $m = CPAN::Meta->load_file(shift); die "wrong distribution name or version" unless $m->name eq "Alien-RmlUi" && $m->version eq "0.02"; die "missing configure prerequisite" unless $m->effective_prereqs->requirements_for("configure", "requires")->requirements_for_module("Alien::Build::MM")' "$RUNNER_TEMP/Alien-RmlUi-0.02/META.json"
+          version=$(perl -MExtUtils::MakeMaker -e 'print MM->parse_version("lib/Alien/RmlUi.pm")')
+          archive="Alien-RmlUi-$version.tar.gz"
+          sh tools/check-dist.sh "$archive"
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          perl -MCPAN::Meta -e 'my ($file, $version) = @ARGV; my $m = CPAN::Meta->load_file($file); die "wrong distribution name or version" unless $m->name eq "Alien-RmlUi" && $m->version eq $version; die "missing configure prerequisite" unless $m->effective_prereqs->requirements_for("configure", "requires")->requirements_for_module("Alien::Build::MM")' "$RUNNER_TEMP/Alien-RmlUi-$version/META.json" "$version"
           make disttest
       - name: Test independent pkg-config discovery
         if: matrix.freetype == 'system'
