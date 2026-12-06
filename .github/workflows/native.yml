@@ -1,0 +1,190 @@
+name: Native build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  share:
+    name: Bundled (${{ matrix.os }}, Perl ${{ matrix.perl }}, FreeType ${{ matrix.freetype }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, perl: '5.16', freetype: share}
+          - {os: ubuntu-24.04, perl: '5.32', freetype: share}
+          - {os: ubuntu-24.04, perl: '5.40', freetype: system}
+          - {os: ubuntu-24.04, perl: '5.44', freetype: share}
+          - {os: macos-latest, perl: '5.40', freetype: system}
+    runs-on: ${{ matrix.os }}
+    env:
+      ALIEN_INSTALL_TYPE: share
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: ${{ matrix.perl }}
+      - name: Linux prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libfreetype-dev
+      - name: macOS prerequisites
+        if: runner.os == 'macOS'
+        run: brew install cmake pkgconf freetype
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+      - name: Install native dependency chain
+        run: |
+          export PERL5LIB="$RUNNER_TEMP/rmlui-perl/lib/perl5:${PERL5LIB:-}"
+          ALIEN_INSTALL_TYPE=${{ matrix.freetype }} cpanm --mirror https://www.cpan.org --mirror-only --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::FreeType
+          cpanm --mirror https://www.cpan.org --mirror-only --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::LunaSVG~0.02
+          echo "PERL5LIB=$PERL5LIB" >> "$GITHUB_ENV"
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --verbose --installdeps .
+      - run: perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/rmlui-perl"
+      - run: make -j2 && make test && make install
+      - name: Relocate the full native dependency chain
+        run: |
+          mv "$RUNNER_TEMP/rmlui-perl" "$RUNNER_TEMP/rmlui-relocated"
+          perl tools/test-installed.pl "$RUNNER_TEMP/rmlui-relocated"
+          echo "PERL5LIB=$RUNNER_TEMP/rmlui-relocated/lib/perl5" >> "$GITHUB_ENV"
+      - name: Move each bundled dependency independently
+        if: matrix.os == 'ubuntu-24.04' && matrix.perl == '5.16'
+        run: perl tools/test-split-relocation.pl "$RUNNER_TEMP/rmlui-relocated"
+      - name: Release archive, core Kwalitee, and disttest
+        if: matrix.os == 'ubuntu-24.04' && matrix.perl == '5.44'
+        run: |
+          cpanm --mirror https://www.cpan.org --mirror-only Module::CPANTS::Analyse
+          make dist
+          sh tools/check-dist.sh Alien-RmlUi-0.04.tar.gz
+          perl tools/check-kwalitee.pl Alien-RmlUi-0.04.tar.gz
+          make disttest
+
+  system:
+    name: Independent system (${{ matrix.linkage }}, ${{ matrix.discovery }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        linkage: [static, shared]
+        discovery: [pkgconfig, cmake]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: '5.44'
+      - run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libfreetype-dev
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+      - name: Build independent native libraries and check the regression
+        run: sh tools/build-system.sh "$RUNNER_TEMP/native" "${{ matrix.linkage }}"
+      - name: Select system search paths
+        run: |
+          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/native/lib/pkgconfig" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=$RUNNER_TEMP/native" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/native/lib" >> "$GITHUB_ENV"
+          if [ '${{ matrix.discovery }}' = cmake ]; then
+            rm "$RUNNER_TEMP/native/lib/pkgconfig/rmlui.pc"
+          fi
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --verbose --installdeps .
+      - name: Discover, build, and test installed distribution
+        env:
+          ALIEN_INSTALL_TYPE: system
+        run: |
+          perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/installed"
+          make -j2
+          perl -Mblib -MAlien::RmlUi -e 'die "wrong installation mode" unless Alien::RmlUi->install_type eq "system"; die "wrong discovery" unless (Alien::RmlUi->runtime_prop->{discovery} // "pkgconfig") eq $ARGV[0]' '${{ matrix.discovery }}'
+          make test
+          make install
+          perl tools/test-installed.pl "$RUNNER_TEMP/installed"
+
+  windows:
+    runs-on: windows-latest
+    env:
+      ALIEN_INSTALL_TYPE: share
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          distribution: strawberry
+          perl-version: '5.42'
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+      - name: Set Perl dependency path
+        shell: pwsh
+        run: '"PERL5LIB=C:/rmlui-perl/lib/perl5;$env:PERL5LIB" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV'
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --local-lib C:/rmlui-perl Alien::FreeType Alien::LunaSVG~0.02
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --verbose --installdeps .
+      - run: perl Makefile.PL INSTALL_BASE=C:/rmlui-perl
+      - run: gmake -j2
+      - run: gmake test
+      - run: gmake install
+      - name: Test relocation
+        shell: pwsh
+        run: |
+          Move-Item C:/rmlui-perl C:/rmlui-relocated
+          perl tools/test-installed.pl C:/rmlui-relocated
+
+  fedora:
+    name: Fedora 44 native Perl
+    runs-on: ubuntu-24.04
+    container: fedora:44
+    env:
+      ALIEN_INSTALL_TYPE: share
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - run: dnf -y install git gcc gcc-c++ make cmake pkgconf-pkg-config perl perl-devel perl-App-cpanminus tar gzip curl ca-certificates
+      - uses: actions/checkout@v4
+      - run: perl -V
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+      - run: echo 'PERL5LIB=/tmp/rmlui-perl/lib/perl5' >> "$GITHUB_ENV"
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --local-lib /tmp/rmlui-perl Alien::FreeType Alien::LunaSVG~0.02
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --verbose --installdeps .
+      - run: perl Makefile.PL INSTALL_BASE=/tmp/rmlui-perl && make -j2 && make test && make install
+      - name: Verify lib layout and relocated flags
+        run: |
+          perl -MAlien::RmlUi -e 'my $p = Alien::RmlUi->dist_dir; for (qw(lib/librmlui.a lib/librmlui_debugger.a lib/pkgconfig/rmlui.pc)) { die "missing $p/$_" unless -f "$p/$_" } die "unexpected lib64" if -d "$p/lib64"'
+          mv /tmp/rmlui-perl /tmp/rmlui-relocated
+          perl tools/test-installed.pl /tmp/rmlui-relocated
+
+  freebsd:
+    name: FreeBSD 15 native Perl (share)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
+        with:
+          release: "15"
+          usesh: true
+          prepare: |
+            pkg install -y cmake gmake pkgconf p5-App-cpanminus curl ca_root_nss
+          run: |
+            set -eu
+            perl -V
+            c++ --version
+            cpanm --mirror https://www.cpan.org --mirror-only --verbose ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+            # Avoid building CMake itself on BSD.
+            ALIEN_INSTALL_TYPE=system cpanm --mirror https://www.cpan.org --mirror-only --verbose Alien::cmake3
+            perl -MAlien::cmake3 -e 'die "Expected system CMake\n" unless Alien::cmake3->install_type eq "system"; print Alien::cmake3->exe, "\n"'
+            prefix=$(mktemp -d /tmp/rmlui-perl.XXXXXX)
+            export PERL5LIB="$prefix/lib/perl5"
+            export ALIEN_INSTALL_TYPE=share
+            export CMAKE_BUILD_PARALLEL_LEVEL=2
+            cpanm --mirror https://www.cpan.org --mirror-only --verbose --local-lib "$prefix" Alien::FreeType Alien::LunaSVG~0.02
+            perl -MAlien::FreeType -MAlien::LunaSVG -e 'die "Expected bundled FreeType and LunaSVG\n" unless Alien::FreeType->install_type eq "share" && Alien::LunaSVG->install_type eq "share"; print "LunaSVG flags: ", Alien::LunaSVG->libs, "\n"'
+            cpanm --mirror https://www.cpan.org --mirror-only --verbose --installdeps .
+            perl Makefile.PL INSTALL_BASE="$prefix"
+            make -j2
+            make test
+            make install
+            perl -MAlien::RmlUi -e '
+              die "Expected share installation\n" unless Alien::RmlUi->install_type eq "share";
+              my $p = Alien::RmlUi->dist_dir;
+              for (qw(lib/librmlui.a lib/librmlui_debugger.a lib/pkgconfig/rmlui.pc)) {
+                die "Missing $p/$_\n" unless -f "$p/$_";
+              }
+              for my $method (qw(libs libs_static)) {
+                my $flags = Alien::RmlUi->$method;
+                print "$method: $flags\n";
+                die "Missing stdthreads in $method\n" unless $flags =~ /(?:^|\s)-lstdthreads(?:\s|$)/;
+              }
+            '
+            mv "$prefix" "$prefix-relocated"
+            export PERL5LIB="$prefix-relocated/lib/perl5"
+            perl tools/test-installed.pl "$prefix-relocated"

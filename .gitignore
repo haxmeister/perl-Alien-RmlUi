@@ -21,9 +21,6 @@ Build
 !Build/
 Build.bat
 
-# Module::Install
-inc/
-
 # ExtUtils::MakeMaker
 /blib/
 /_eumm/
@@ -41,3 +38,5 @@ inc/
 # cpanfile.snapshot
 
 /_alien/
+
+/Alien-RmlUi-[0-9]*/
