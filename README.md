@@ -29,7 +29,7 @@ To install a published release:
 
 To work from this checkout:
 
-    cpanm Alien::Build::MM ExtUtils::CppGuess Text::Patch
+    cpanm ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
     cpanm --installdeps .
     ALIEN_INSTALL_TYPE=share perl Makefile.PL
     make

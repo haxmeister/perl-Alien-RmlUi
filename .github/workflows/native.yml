@@ -29,7 +29,7 @@ jobs:
       - name: macOS prerequisites
         if: runner.os == 'macOS'
         run: brew install cmake pkgconf freetype
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CppGuess Text::Patch
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
       - name: Install native dependency chain
         run: |
           export PERL5LIB="$RUNNER_TEMP/rmlui-perl/lib/perl5:${PERL5LIB:-}"
@@ -70,7 +70,7 @@ jobs:
         with:
           perl-version: '5.44'
       - run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libfreetype-dev
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CppGuess Text::Patch
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
       - name: Build independent native libraries and check the regression
         run: sh tools/build-system.sh "$RUNNER_TEMP/native" "${{ matrix.linkage }}"
       - name: Select system search paths
@@ -104,7 +104,7 @@ jobs:
         with:
           distribution: strawberry
           perl-version: '5.42'
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CppGuess Text::Patch
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
       - name: Set Perl dependency path
         shell: pwsh
         run: '"PERL5LIB=C:/rmlui-perl/lib/perl5;$env:PERL5LIB" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV'
@@ -131,7 +131,7 @@ jobs:
       - run: dnf -y install git gcc gcc-c++ make cmake pkgconf-pkg-config perl perl-devel perl-App-cpanminus tar gzip curl ca-certificates
       - uses: actions/checkout@v4
       - run: perl -V
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CppGuess Text::Patch
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
       - run: echo 'PERL5LIB=/tmp/rmlui-perl/lib/perl5' >> "$GITHUB_ENV"
       - run: cpanm --local-lib /tmp/rmlui-perl Alien::FreeType Alien::LunaSVG
       - run: cpanm --verbose --installdeps .
