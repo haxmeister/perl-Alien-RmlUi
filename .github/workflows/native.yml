@@ -141,3 +141,50 @@ jobs:
           perl -MAlien::RmlUi -e 'my $p = Alien::RmlUi->dist_dir; for (qw(lib/librmlui.a lib/librmlui_debugger.a lib/pkgconfig/rmlui.pc)) { die "missing $p/$_" unless -f "$p/$_" } die "unexpected lib64" if -d "$p/lib64"'
           mv /tmp/rmlui-perl /tmp/rmlui-relocated
           perl tools/test-installed.pl /tmp/rmlui-relocated
+
+  freebsd:
+    name: FreeBSD 15 native Perl (share)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
+        with:
+          release: "15"
+          usesh: true
+          prepare: |
+            pkg install -y cmake gmake pkgconf p5-App-cpanminus
+          run: |
+            set -eu
+            perl -V
+            c++ --version
+            cpanm --verbose ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+            # Avoid building CMake itself on BSD.
+            ALIEN_INSTALL_TYPE=system cpanm --verbose Alien::cmake3
+            perl -MAlien::cmake3 -e 'die "Expected system CMake\n" unless Alien::cmake3->install_type eq "system"; print Alien::cmake3->exe, "\n"'
+            prefix=$(mktemp -d /tmp/rmlui-perl.XXXXXX)
+            export PERL5LIB="$prefix/lib/perl5"
+            export ALIEN_INSTALL_TYPE=share
+            export CMAKE_BUILD_PARALLEL_LEVEL=2
+            cpanm --verbose --local-lib "$prefix" Alien::FreeType Alien::LunaSVG~0.02
+            perl -MAlien::FreeType -MAlien::LunaSVG -e 'die "Expected bundled FreeType and LunaSVG\n" unless Alien::FreeType->install_type eq "share" && Alien::LunaSVG->install_type eq "share"; print "LunaSVG flags: ", Alien::LunaSVG->libs, "\n"'
+            cpanm --verbose --installdeps .
+            perl Makefile.PL INSTALL_BASE="$prefix"
+            make -j2
+            make test
+            make install
+            perl -MAlien::RmlUi -e '
+              die "Expected share installation\n" unless Alien::RmlUi->install_type eq "share";
+              my $p = Alien::RmlUi->dist_dir;
+              for (qw(lib/librmlui.a lib/librmlui_debugger.a lib/pkgconfig/rmlui.pc)) {
+                die "Missing $p/$_\n" unless -f "$p/$_";
+              }
+              for my $method (qw(libs libs_static)) {
+                my $flags = Alien::RmlUi->$method;
+                print "$method: $flags\n";
+                die "Missing stdthreads in $method\n" unless $flags =~ /(?:^|\s)-lstdthreads(?:\s|$)/;
+              }
+            '
+            mv "$prefix" "$prefix-relocated"
+            export PERL5LIB="$prefix-relocated/lib/perl5"
+            perl tools/test-installed.pl "$prefix-relocated"

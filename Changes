@@ -10,6 +10,8 @@
       independent renderers, context destruction, and repeated shutdown.
     - Expand CI for older/current Perl, Fedora 44, Strawberry Perl, macOS,
       independent system static/shared builds, relocation, and release quality.
+    - Add FreeBSD 15 CI for the bundled native dependency chain, static
+      stdthreads linker flags, native SVG tests, and installed relocation.
     - Add a security policy and document the system-library safety requirement.
 
 Revision history for Alien-RmlUi

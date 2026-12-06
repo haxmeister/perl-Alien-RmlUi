@@ -17,7 +17,7 @@ PXDE, Linux::Event, SDL3, or OpenGL.
 - pkg-config or pkgconf. Alien::Build can supply missing build tools.
 - CMake for source builds. Alien::Build's CMake plugin manages this dependency.
 
-Linux, macOS, and Windows with Strawberry Perl are CI targets. On Windows,
+Linux, FreeBSD 15, macOS, and Windows with Strawberry Perl are CI targets. On Windows,
 use `gmake` in place of `make`. On macOS, install the Xcode command-line
 tools. No display server or GPU is needed to build or test this package.
 
@@ -140,7 +140,9 @@ geometry and texture ownership, context removal, resource regeneration,
 and repeated initialization and shutdown. No window is opened.
 
 CI includes older and current Perl versions on Linux, Fedora 44's native
-Perl, Strawberry Perl on Windows, and macOS. It tests bundled dependencies,
+Perl, FreeBSD 15, Strawberry Perl on Windows, and macOS. The FreeBSD job
+builds the bundled native dependency chain, verifies PlutoVG's C11 threading
+library flags, and runs the native tests again after relocation. CI tests bundled dependencies,
 installed distributions, and relocation. Separate Linux jobs build upstream
 libraries into independent prefixes, using static and shared linking with
 both pkg-config and CMake discovery. These jobs first reproduce the cache

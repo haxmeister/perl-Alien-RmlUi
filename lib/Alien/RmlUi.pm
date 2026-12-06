@@ -71,8 +71,8 @@ From an unpacked distribution or Git checkout:
     make test
 
 Use C<gmake> on Strawberry Perl. Perl 5.16 or newer is required. Source
-builds need CMake, which Alien::Build can supply. Linux, macOS, and Windows
-with Strawberry Perl are CI targets.
+builds need CMake, which Alien::Build can supply. Linux, FreeBSD 15, macOS,
+and Windows with Strawberry Perl are CI targets.
 
 =head2 Installation modes
 
