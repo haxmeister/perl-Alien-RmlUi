@@ -4,19 +4,22 @@ use strict;
 use warnings;
 use parent 'Alien::Base';
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 # Alien::Base relocates our own native prefix. Also relocate the prefix
-# of a bundled FreeType dependency independently of our installation.
+# of bundled native dependencies independently of our installation.
 sub _flags {
     my ($class, $key) = @_;
     my $flags = $class->SUPER::_flags($key);
-    my $old = $class->runtime_prop->{freetype_prefix};
-    if (defined $flags && defined $old) {
-        require Alien::FreeType;
-        die "Alien::RmlUi was built with a bundled Alien::FreeType; reinstall Alien::RmlUi after changing the FreeType installation\n"
-            unless Alien::FreeType->install_type eq 'share';
-        my $new = Alien::FreeType->dist_dir;
+    for my $dependency (['Alien::FreeType', 'freetype_prefix'], ['Alien::LunaSVG', 'lunasvg_prefix']) {
+        my ($module, $key) = @$dependency;
+        my $old = $class->runtime_prop->{$key};
+        next unless defined $flags && defined $old;
+        (my $file = "$module.pm") =~ s{::}{/}g;
+        require $file;
+        die "Alien::RmlUi was built with bundled $module; reinstall Alien::RmlUi after changing that dependency\n"
+            unless $module->install_type eq 'share';
+        my $new = $module->dist_dir;
         if ($old ne $new) {
             $flags = join ' ', map {
                 my $flag = $_;

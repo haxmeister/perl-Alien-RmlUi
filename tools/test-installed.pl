@@ -13,7 +13,7 @@ $prefix = abs_path($prefix) // die "No such prefix: $prefix\n";
 my $lib = File::Spec->catdir($prefix, 'lib', 'perl5');
 die "No installed Perl library at $lib\n" unless -d $lib;
 my @tests = map { File::Spec->catfile($FindBin::Bin, '..', 't', $_) }
-    qw(00-load.t 01-native.t);
+    qw(00-load.t 01-native.t 02-svg.t);
 @tests = map { abs_path($_) } @tests;
 
 my $work = tempdir(CLEANUP => 1);

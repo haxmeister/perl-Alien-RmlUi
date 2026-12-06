@@ -1,0 +1,139 @@
+name: Native build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  share:
+    name: Bundled (${{ matrix.os }}, Perl ${{ matrix.perl }}, FreeType ${{ matrix.freetype }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, perl: '5.16', freetype: share}
+          - {os: ubuntu-24.04, perl: '5.32', freetype: share}
+          - {os: ubuntu-24.04, perl: '5.40', freetype: system}
+          - {os: ubuntu-24.04, perl: '5.44', freetype: share}
+          - {os: macos-latest, perl: '5.40', freetype: system}
+    runs-on: ${{ matrix.os }}
+    env:
+      ALIEN_INSTALL_TYPE: share
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: ${{ matrix.perl }}
+      - name: Linux prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libfreetype-dev
+      - name: macOS prerequisites
+        if: runner.os == 'macOS'
+        run: brew install cmake pkgconf freetype
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM
+      - name: Install native dependency chain
+        run: |
+          ALIEN_INSTALL_TYPE=${{ matrix.freetype }} cpanm --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::FreeType
+          cpanm --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::LunaSVG
+          echo "PERL5LIB=$RUNNER_TEMP/rmlui-perl/lib/perl5:${PERL5LIB:-}" >> "$GITHUB_ENV"
+      - run: cpanm --installdeps .
+      - run: perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/rmlui-perl"
+      - run: make -j2 && make test && make install
+      - name: Relocate the full native dependency chain
+        run: |
+          mv "$RUNNER_TEMP/rmlui-perl" "$RUNNER_TEMP/rmlui-relocated"
+          perl tools/test-installed.pl "$RUNNER_TEMP/rmlui-relocated"
+          echo "PERL5LIB=$RUNNER_TEMP/rmlui-relocated/lib/perl5" >> "$GITHUB_ENV"
+      - name: Release archive, core Kwalitee, and disttest
+        if: matrix.os == 'ubuntu-24.04' && matrix.perl == '5.44'
+        run: |
+          cpanm Module::CPANTS::Analyse
+          make dist
+          sh tools/check-dist.sh Alien-RmlUi-0.04.tar.gz
+          perl tools/check-kwalitee.pl Alien-RmlUi-0.04.tar.gz
+          make disttest
+
+  system:
+    name: Independent system (${{ matrix.linkage }}, ${{ matrix.discovery }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        linkage: [static, shared]
+        discovery: [pkgconfig, cmake]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: '5.44'
+      - run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libfreetype-dev
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM Text::Patch
+      - name: Build independent native libraries and check the regression
+        run: sh tools/build-system.sh "$RUNNER_TEMP/native" "${{ matrix.linkage }}"
+      - name: Select system search paths
+        run: |
+          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/native/lib/pkgconfig" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=$RUNNER_TEMP/native" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/native/lib" >> "$GITHUB_ENV"
+          if [ '${{ matrix.discovery }}' = cmake ]; then
+            rm "$RUNNER_TEMP/native/lib/pkgconfig/rmlui.pc"
+          fi
+      - run: cpanm --installdeps .
+      - name: Discover, build, and test installed distribution
+        env:
+          ALIEN_INSTALL_TYPE: system
+        run: |
+          perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/installed"
+          make -j2
+          perl -Mblib -MAlien::RmlUi -e 'die "wrong installation mode" unless Alien::RmlUi->install_type eq "system"; die "wrong discovery" unless (Alien::RmlUi->runtime_prop->{discovery} // "pkgconfig") eq $ARGV[0]' '${{ matrix.discovery }}'
+          make test
+          make install
+          perl tools/test-installed.pl "$RUNNER_TEMP/installed"
+
+  windows:
+    runs-on: windows-latest
+    env:
+      ALIEN_INSTALL_TYPE: share
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          distribution: strawberry
+          perl-version: '5.42'
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM
+      - run: cpanm --local-lib C:/rmlui-perl Alien::FreeType Alien::LunaSVG
+      - name: Set Perl dependency path
+        shell: pwsh
+        run: '"PERL5LIB=C:/rmlui-perl/lib/perl5;$env:PERL5LIB" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV'
+      - run: cpanm --installdeps .
+      - run: perl Makefile.PL INSTALL_BASE=C:/rmlui-perl
+      - run: gmake -j2
+      - run: gmake test
+      - run: gmake install
+      - name: Test relocation
+        shell: pwsh
+        run: |
+          Move-Item C:/rmlui-perl C:/rmlui-relocated
+          perl tools/test-installed.pl C:/rmlui-relocated
+
+  fedora:
+    name: Fedora 44 native Perl
+    runs-on: ubuntu-24.04
+    container: fedora:44
+    env:
+      ALIEN_INSTALL_TYPE: share
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - run: dnf -y install git gcc gcc-c++ make cmake pkgconf-pkg-config perl perl-devel perl-App-cpanminus tar gzip curl ca-certificates
+      - uses: actions/checkout@v4
+      - run: perl -V
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM
+      - run: cpanm --local-lib /tmp/rmlui-perl Alien::FreeType Alien::LunaSVG
+      - run: echo 'PERL5LIB=/tmp/rmlui-perl/lib/perl5' >> "$GITHUB_ENV"
+      - run: cpanm --installdeps .
+      - run: perl Makefile.PL INSTALL_BASE=/tmp/rmlui-perl && make -j2 && make test && make install
+      - name: Verify lib layout and relocated flags
+        run: |
+          perl -MAlien::RmlUi -e 'my $p = Alien::RmlUi->dist_dir; for (qw(lib/librmlui.a lib/librmlui_debugger.a lib/pkgconfig/rmlui.pc)) { die "missing $p/$_" unless -f "$p/$_" } die "unexpected lib64" if -d "$p/lib64"'
+          mv /tmp/rmlui-perl /tmp/rmlui-relocated
+          perl tools/test-installed.pl /tmp/rmlui-relocated

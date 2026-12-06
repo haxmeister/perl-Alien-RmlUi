@@ -1,3 +1,16 @@
+0.04  Unreleased
+    - Enable native SVG support with Alien::LunaSVG 0.01 and retain FreeType.
+    - Isolate SVG textures and geometry by RenderManager in bundled RmlUi 6.3.
+      Verify source patch inputs and outputs; preserve upstream notices.
+    - Reject native libraries that fail headless SVG rendering and ownership tests.
+    - Find PlutoVG thread dependencies through CMake. Export complete static
+      link flags and relocate bundled FreeType and LunaSVG paths.
+    - Test files, inline SVG, decorators, generated pixels, cache reuse,
+      independent renderers, context destruction, and repeated shutdown.
+    - Expand CI for older/current Perl, Fedora 44, Strawberry Perl, macOS,
+      independent system static/shared builds, relocation, and release quality.
+    - Add a security policy and document the system-library safety requirement.
+
 Revision history for Alien-RmlUi
 
 0.03  2026-12-02

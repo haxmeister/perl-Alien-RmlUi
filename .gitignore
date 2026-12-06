@@ -21,9 +21,6 @@ Build
 !Build/
 Build.bat
 
-# Module::Install
-inc/
-
 # ExtUtils::MakeMaker
 /blib/
 /_eumm/
