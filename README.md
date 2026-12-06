@@ -1,8 +1,8 @@
 # Alien::RmlUi
 
 Alien::RmlUi **0.04** finds or builds **RmlUi 6.3** with its core,
-debugger, FreeType font engine, and native SVG plugin. It supplies the
-compiler and linker flags needed by Perl XS projects.
+debugger, FreeType font engine, and native SVG plugin. It gives Perl XS projects the headers and build flags they need to use RmlUi.
+XS lets Perl call native code written in languages such as C and C++.
 
 This is a native dependency package. It does not provide Perl UI methods,
 a window, an event loop, or a graphics backend. It has no dependency on
@@ -17,9 +17,14 @@ PXDE, Linux::Event, SDL3, or OpenGL.
 - pkg-config or pkgconf. Alien::Build can supply missing build tools.
 - CMake for source builds. Alien::Build's CMake plugin manages this dependency.
 
-Linux, FreeBSD 15, macOS, and Windows with Strawberry Perl are CI targets. On Windows,
-use `gmake` in place of `make`. On macOS, install the Xcode command-line
-tools. No display server or GPU is needed to build or test this package.
+Our automated tests cover Linux, macOS, and Windows with Strawberry Perl.
+FreeBSD 15 is also a CI target. On Windows, use `gmake` instead of `make`.
+On macOS, install the Xcode command-line tools.
+On FreeBSD, install the build and download tools with:
+
+    pkg install -y cmake gmake pkgconf p5-App-cpanminus curl ca_root_nss
+    ALIEN_INSTALL_TYPE=system cpanm Alien::cmake3
+ No display server or GPU is needed to build or test this package.
 
 ## Install or build
 
@@ -36,8 +41,6 @@ To work from this checkout:
     make test
 
 On PowerShell, set `$env:ALIEN_INSTALL_TYPE = 'share'` before running Perl.
-Version 0.04 is being prepared on `feature/svg-support`; it is not a release
-until it has been approved and published.
 
 ## Choose an installation mode
 
@@ -46,10 +49,10 @@ If none is found, it builds the pinned source archive. Set
 `ALIEN_INSTALL_TYPE=share` to always build from source, or
 `ALIEN_INSTALL_TYPE=system` to require an existing installation.
 
-The source build uses static, position-independent RmlUi libraries. This
-allows them to be linked into a shared Perl extension. It keeps the
-FreeType font engine and enables SVG. LunaSVG supplies the SVG parser and
-rasterizer; PlutoVG draws its vector shapes. Lua, Lottie, samples, and
+The source build creates static RmlUi libraries. It builds them with
+position-independent code (PIC) so they can be linked into a Perl extension.
+FreeType handles fonts. LunaSVG reads SVG images, and PlutoVG draws their
+shapes. Lua, Lottie, samples, and
 backend libraries are not enabled.
 
 All bundled RmlUi archives and pkg-config files go under `lib`, including
@@ -57,14 +60,16 @@ on Fedora systems that otherwise use `lib64`. The build checks this layout.
 
 ## System libraries must pass the SVG ownership test
 
-**Unpatched RmlUi 6.3 is not safe for two independent SVG renderers.** Its
-SVG cache can reuse geometry and textures owned by another RenderManager.
-The bundled build includes a small correction. Details, source hashes,
+**Unpatched RmlUi 6.3 can fail when two independent renderers use SVG.**
+A renderer draws the interface. RmlUi saves SVG drawing data for reuse in
+a cache. The old cache can give one renderer data that belongs to another.
+Our source build includes a patch that keeps this data separate. Details, source hashes,
 and reproduction instructions are in [patches/README.md](patches/README.md).
 
-Every installation compiles and runs a headless native test during `make`.
-This verifies SVG rendering and resource ownership. Finding version 6.3,
-or finding an SVG header, is not enough. A detected system library with
+During `make`, every installation builds and runs a native test without
+opening a window. It checks that SVG images draw correctly and that each
+renderer uses its own drawing data. Finding version 6.3 or an SVG header
+is not enough. A detected system library with
 SVG disabled or the old cache behavior fails the build with an explanation.
 It is never marked as validated. Reconfigure with `ALIEN_INSTALL_TYPE=share`
 to use the corrected source, or ask your system-library provider to apply
@@ -109,8 +114,9 @@ loading PlutoVG's exported target.
 The Perl flag methods follow moved Alien::RmlUi, Alien::FreeType, and
 Alien::LunaSVG installations. The dependencies may move with RmlUi or to
 separate locations, provided Perl can find them through `@INC` or `PERL5LIB`.
-This rewrites paths; it does not make incompatible native ABIs compatible.
-Rebuild RmlUi if you replace a dependency or switch its installation mode.
+This updates file paths only. It cannot fix changes to the native binary
+interface (ABI). Rebuild RmlUi if you replace a dependency or switch its
+installation mode.
 System-library locations and runtime loader paths remain your responsibility.
 
 To test a complete bundled installation, install both dependency Aliens
@@ -141,9 +147,9 @@ and repeated initialization and shutdown. No window is opened.
 
 CI includes older and current Perl versions on Linux, Fedora 44's native
 Perl, FreeBSD 15, Strawberry Perl on Windows, and macOS. The FreeBSD job
-builds the bundled native dependency chain, verifies PlutoVG's C11 threading
-library flags, and runs the native tests again after relocation. CI tests bundled dependencies,
-installed distributions, and relocation. Separate Linux jobs build upstream
+builds RmlUi and its bundled dependencies. It checks the linker flags for
+PlutoVG's C11 threading library and runs the native tests after moving the
+installation. CI also tests bundled builds and moved installations. Separate Linux jobs build upstream
 libraries into independent prefixes, using static and shared linking with
 both pkg-config and CMake discovery. These jobs first reproduce the cache
 failure, then verify the corrected build. They do not point system discovery
@@ -163,9 +169,9 @@ From a configured build:
     perl tools/check-kwalitee.pl Alien-RmlUi-0.04.tar.gz
     make disttest
 
-The Kwalitee check requires Module::CPANTS::Analyse and checks every core
-metric that can be evaluated locally. Database-dependent CPANTS checks
-remain outside this test. Archive membership is checked against MANIFEST.
+The Kwalitee check uses Module::CPANTS::Analyse to check the package's
+quality. It runs every core check that does not need the CPANTS database.
+The archive check compares the files in the tarball with MANIFEST.
 The CPAN archive includes the patches, patch runner, security policy, and
 native regression source. CI files and developer-only tools stay in Git.
 

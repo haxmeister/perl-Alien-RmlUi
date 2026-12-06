@@ -51,11 +51,13 @@ Alien::RmlUi - Find or build the RmlUi C++ user interface library
 
 Alien::RmlUi provides RmlUi 6.3 core, debugger, FreeType fonts, and native
 SVG rendering for Perl distributions that compile C++ code. It supplies
-headers and build flags. It does not provide Perl UI methods, windows, a
-graphics backend, or an event loop.
+headers and build flags for Perl XS projects. XS lets Perl call native code.
+This module does not provide Perl UI methods, windows, a graphics backend,
+or an event loop.
 
-The source build uses static, position-independent libraries. These can
-be linked into shared Perl extensions. L<Alien::FreeType> supplies fonts.
+The source build creates static libraries with position-independent code
+(PIC). This lets you link them into shared Perl extensions.
+L<Alien::FreeType> supplies fonts.
 L<Alien::LunaSVG> 0.02 or newer supplies LunaSVG and its PlutoVG dependency.
 Use a compatible C++17 compiler and linker. No display server is required.
 
@@ -65,6 +67,7 @@ Use a compatible C++17 compiler and linker. No display server is required.
 
 From an unpacked distribution or Git checkout:
 
+    cpanm ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
     cpanm --installdeps .
     perl Makefile.PL
     make
@@ -72,7 +75,11 @@ From an unpacked distribution or Git checkout:
 
 Use C<gmake> on Strawberry Perl. Perl 5.16 or newer is required. Source
 builds need CMake, which Alien::Build can supply. Linux, FreeBSD 15, macOS,
-and Windows with Strawberry Perl are CI targets.
+and Windows with Strawberry Perl are CI targets. On FreeBSD, install
+CMake and download tools first:
+
+    pkg install -y cmake gmake pkgconf p5-App-cpanminus curl ca_root_nss
+    ALIEN_INSTALL_TYPE=system cpanm Alien::cmake3
 
 =head2 Installation modes
 
@@ -93,13 +100,15 @@ Shared system libraries must be visible to the runtime loader.
 
 =head2 SVG ownership validation
 
-Unpatched RmlUi 6.3 can share SVG geometry and textures between independent
-renderers. The source build includes a small patch that adds RenderManager
-identity to SVG cache lookup and cleanup. Parsed SVG documents may still
-be shared. The patches do not change the public API or ABI.
+Unpatched RmlUi 6.3 can give one renderer SVG drawing data that belongs
+to another renderer. A renderer draws the interface. The source build
+includes a patch that keeps SVG textures and geometry separate for each
+RenderManager. Renderers can still share the parsed SVG document.
+The patches do not change the public API or ABI.
 
-Every installation must compile and run a headless SVG regression during
-make. It checks real SVG pixels and separate renderer ownership. A system
+During C<make>, every installation builds and runs an SVG test without
+opening a window. It checks the actual pixels and makes sure each renderer
+uses its own drawing data. A system
 library with SVG disabled or incorrect cache behavior is rejected, even
 if it reports version 6.3. No system files are changed. Reconfigure with
 C<ALIEN_INSTALL_TYPE=share> to use the corrected bundled copy, or rebuild
@@ -144,8 +153,8 @@ installations keep their own paths.
 The flag methods follow moved Alien::RmlUi, Alien::FreeType, and
 Alien::LunaSVG installations. Keep their Perl modules visible in C<@INC>,
 usually through C<PERL5LIB>. Dependencies can move together or separately.
-Rebuild RmlUi after replacing a native dependency or changing its mode;
-path relocation does not fix ABI changes.
+Rebuild RmlUi after replacing a native dependency or changing its mode.
+Moving files does not fix changes to the native binary interface (ABI).
 
 When using CMake or pkg-config directly, set their search paths to the
 new native prefixes. The Perl methods do not alter other tools' search
