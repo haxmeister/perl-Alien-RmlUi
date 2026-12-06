@@ -29,13 +29,14 @@ jobs:
       - name: macOS prerequisites
         if: runner.os == 'macOS'
         run: brew install cmake pkgconf freetype
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CppGuess Text::Patch
       - name: Install native dependency chain
         run: |
+          export PERL5LIB="$RUNNER_TEMP/rmlui-perl/lib/perl5:${PERL5LIB:-}"
           ALIEN_INSTALL_TYPE=${{ matrix.freetype }} cpanm --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::FreeType
           cpanm --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::LunaSVG
-          echo "PERL5LIB=$RUNNER_TEMP/rmlui-perl/lib/perl5:${PERL5LIB:-}" >> "$GITHUB_ENV"
-      - run: cpanm --installdeps .
+          echo "PERL5LIB=$PERL5LIB" >> "$GITHUB_ENV"
+      - run: cpanm --verbose --installdeps .
       - run: perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/rmlui-perl"
       - run: make -j2 && make test && make install
       - name: Relocate the full native dependency chain
@@ -43,6 +44,9 @@ jobs:
           mv "$RUNNER_TEMP/rmlui-perl" "$RUNNER_TEMP/rmlui-relocated"
           perl tools/test-installed.pl "$RUNNER_TEMP/rmlui-relocated"
           echo "PERL5LIB=$RUNNER_TEMP/rmlui-relocated/lib/perl5" >> "$GITHUB_ENV"
+      - name: Move each bundled dependency independently
+        if: matrix.os == 'ubuntu-24.04' && matrix.perl == '5.16'
+        run: perl tools/test-split-relocation.pl "$RUNNER_TEMP/rmlui-relocated"
       - name: Release archive, core Kwalitee, and disttest
         if: matrix.os == 'ubuntu-24.04' && matrix.perl == '5.44'
         run: |
@@ -66,7 +70,7 @@ jobs:
         with:
           perl-version: '5.44'
       - run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libfreetype-dev
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM Text::Patch
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CppGuess Text::Patch
       - name: Build independent native libraries and check the regression
         run: sh tools/build-system.sh "$RUNNER_TEMP/native" "${{ matrix.linkage }}"
       - name: Select system search paths
@@ -77,7 +81,7 @@ jobs:
           if [ '${{ matrix.discovery }}' = cmake ]; then
             rm "$RUNNER_TEMP/native/lib/pkgconfig/rmlui.pc"
           fi
-      - run: cpanm --installdeps .
+      - run: cpanm --verbose --installdeps .
       - name: Discover, build, and test installed distribution
         env:
           ALIEN_INSTALL_TYPE: system
@@ -100,12 +104,12 @@ jobs:
         with:
           distribution: strawberry
           perl-version: '5.42'
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM
-      - run: cpanm --local-lib C:/rmlui-perl Alien::FreeType Alien::LunaSVG
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CppGuess Text::Patch
       - name: Set Perl dependency path
         shell: pwsh
         run: '"PERL5LIB=C:/rmlui-perl/lib/perl5;$env:PERL5LIB" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV'
-      - run: cpanm --installdeps .
+      - run: cpanm --local-lib C:/rmlui-perl Alien::FreeType Alien::LunaSVG
+      - run: cpanm --verbose --installdeps .
       - run: perl Makefile.PL INSTALL_BASE=C:/rmlui-perl
       - run: gmake -j2
       - run: gmake test
@@ -127,10 +131,10 @@ jobs:
       - run: dnf -y install git gcc gcc-c++ make cmake pkgconf-pkg-config perl perl-devel perl-App-cpanminus tar gzip curl ca-certificates
       - uses: actions/checkout@v4
       - run: perl -V
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM
-      - run: cpanm --local-lib /tmp/rmlui-perl Alien::FreeType Alien::LunaSVG
+      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CppGuess Text::Patch
       - run: echo 'PERL5LIB=/tmp/rmlui-perl/lib/perl5' >> "$GITHUB_ENV"
-      - run: cpanm --installdeps .
+      - run: cpanm --local-lib /tmp/rmlui-perl Alien::FreeType Alien::LunaSVG
+      - run: cpanm --verbose --installdeps .
       - run: perl Makefile.PL INSTALL_BASE=/tmp/rmlui-perl && make -j2 && make test && make install
       - name: Verify lib layout and relocated flags
         run: |

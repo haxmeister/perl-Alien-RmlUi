@@ -49,28 +49,140 @@ Alien::RmlUi - Find or build the RmlUi C++ user interface library
 
 =head1 DESCRIPTION
 
-Provides RmlUi 6.3 core and debugger to Perl distributions that need to
-compile and link C++ code. It is not a Perl binding and does not provide
-a window, graphics backend, or event loop.
+Alien::RmlUi provides RmlUi 6.3 core, debugger, FreeType fonts, and native
+SVG rendering for Perl distributions that compile C++ code. It supplies
+headers and build flags. It does not provide Perl UI methods, windows, a
+graphics backend, or an event loop.
 
-The bundled build uses static, position-independent libraries and the
-default FreeType font engine. L<Alien::FreeType> supplies the font library,
-using a system installation or a bundled build. A C++17 compiler is required.
-The consuming distribution must use a compatible C++ compiler and linker.
+The source build uses static, position-independent libraries. These can
+be linked into shared Perl extensions. L<Alien::FreeType> supplies fonts.
+L<Alien::LunaSVG> 0.01 or newer supplies LunaSVG and its PlutoVG dependency.
+Use a compatible C++17 compiler and linker. No display server is required.
 
-System discovery supports installations with a compatible C<rmlui.pc>
-describing both libraries. On Linux, the fallback uses the upstream CMake
-package and runs a native compile/link/initialization probe. The fallback
-requires CMake 3.16 or newer on PATH and a GNU-style linker. Set
-C<CMAKE_PREFIX_PATH> or C<RmlUi_DIR> for a nonstandard native prefix.
+=head1 INSTALLATION
+
+    cpanm Alien::RmlUi
+
+From an unpacked distribution or Git checkout:
+
+    cpanm --installdeps .
+    perl Makefile.PL
+    make
+    make test
+
+Use C<gmake> on Strawberry Perl. Perl 5.16 or newer is required. Source
+builds need CMake, which Alien::Build can supply. Linux, macOS, and Windows
+with Strawberry Perl are CI targets.
+
+=head2 Installation modes
+
+By default, Alien::Build searches for a compatible system library and
+builds from source if none is found. Set C<ALIEN_INSTALL_TYPE=share> to
+force a source build. Set C<ALIEN_INSTALL_TYPE=system> to require an existing
+native installation.
+
+System pkg-config metadata must describe RmlUi 6.3 core, debugger, and all
+dependencies. Set C<PKG_CONFIG_PATH> for a custom prefix and keep it set
+through configuration and make. Static packages must export
+C<-DRMLUI_STATIC_LIB> and complete static dependencies.
+
+On Linux, a fallback uses upstream's CMake package. It requires CMake 3.16
+or newer and GNU-style linker flags. Set C<CMAKE_PREFIX_PATH> or C<RmlUi_DIR>
+for a custom prefix. Other platforms use pkg-config or a source build.
+Shared system libraries must be visible to the runtime loader.
+
+=head2 SVG ownership validation
+
+Unpatched RmlUi 6.3 can share SVG geometry and textures between independent
+renderers. The source build includes a small patch that adds RenderManager
+identity to SVG cache lookup and cleanup. Parsed SVG documents may still
+be shared. The patches do not change the public API or ABI.
+
+Every installation must compile and run a headless SVG regression during
+make. It checks real SVG pixels and separate renderer ownership. A system
+library with SVG disabled or incorrect cache behavior is rejected, even
+if it reports version 6.3. No system files are changed. Reconfigure with
+C<ALIEN_INSTALL_TYPE=share> to use the corrected bundled copy, or rebuild
+the system library with the supplied patches.
+
+See F<patches/README.md> for the investigation, patch hashes, and
+reproduction commands. Cross-compiling is not supported because the
+native validation executable must run on the build machine.
+
+=head1 METHODS
+
+These methods come from L<Alien::Base>:
+
+=head2 install_type
+
+Returns C<system> for a discovered library or C<share> for a bundled build.
+
+=head2 version
+
+Returns the native RmlUi version, C<6.3>. The Perl distribution version is
+C<$Alien::RmlUi::VERSION>.
+
+=head2 cflags and libs
+
+Return the compiler and linker flags for C++ consumers. Bundled builds
+include the full static dependency chain. Keep library flags in their
+returned order, so static archives can find their dependencies.
+
+=head2 cflags_static and libs_static
+
+Return flags with static dependencies included. The regular flags already
+include these dependencies for bundled RmlUi.
+
+=head2 dist_dir
+
+Returns the installed native share directory. This is useful for bundled
+builds, for example when supplying native prefixes to CMake. System
+installations keep their own paths.
+
+=head1 RELOCATION
+
+The flag methods follow moved Alien::RmlUi, Alien::FreeType, and
+Alien::LunaSVG installations. Keep their Perl modules visible in C<@INC>,
+usually through C<PERL5LIB>. Dependencies can move together or separately.
+Rebuild RmlUi after replacing a native dependency or changing its mode;
+path relocation does not fix ABI changes.
+
+When using CMake or pkg-config directly, set their search paths to the
+new native prefixes. The Perl methods do not alter other tools' search
+paths. System-library and runtime loader paths remain your responsibility.
+
+=head1 TESTING
+
+The native tests use lightweight renderers with no display or OpenGL.
+They check SVG files, inline SVG, decorators, generated pixels, cache
+reuse, two independent renderers, resource ownership, context destruction,
+texture regeneration, and repeated startup and shutdown. A separate XS
+smoke test verifies linking into Perl.
+
+The Git checkout includes installed-distribution and relocation tests.
+CI also builds independent system libraries with static and shared
+linking, checks the release archive, runs core Kwalitee checks, and runs
+C<make disttest>. See the README for commands.
+
+=head1 SECURITY
+
+See F<SECURITY.md> for private reporting instructions. Source archives
+and patch results are checked with SHA-256. SVG parsing is not a sandbox;
+applications should treat files from unknown sources as untrusted input.
+
+=head1 AUTHOR
+
+Joshua S. Day
 
 =head1 SEE ALSO
 
-L<Alien::Base>, L<Alien::Build>, L<Alien::FreeType>, L<https://github.com/mikke89/RmlUi>
+L<Alien::Base>, L<Alien::Build>, L<Alien::FreeType>, L<Alien::LunaSVG>,
+L<https://github.com/mikke89/RmlUi>
 
 =head1 LICENSE
 
-MIT. See LICENSE. Upstream and third-party notices are installed with the
-bundled libraries.
+MIT. See F<LICENSE>. RmlUi and third-party notices are preserved under
+C<share/licenses/RmlUi> in the native installation. The dependency Aliens
+keep their own native license notices.
 
 =cut
