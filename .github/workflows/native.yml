@@ -29,14 +29,14 @@ jobs:
       - name: macOS prerequisites
         if: runner.os == 'macOS'
         run: brew install cmake pkgconf freetype
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
       - name: Install native dependency chain
         run: |
           export PERL5LIB="$RUNNER_TEMP/rmlui-perl/lib/perl5:${PERL5LIB:-}"
-          ALIEN_INSTALL_TYPE=${{ matrix.freetype }} cpanm --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::FreeType
-          cpanm --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::LunaSVG~0.02
+          ALIEN_INSTALL_TYPE=${{ matrix.freetype }} cpanm --mirror https://www.cpan.org --mirror-only --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::FreeType
+          cpanm --mirror https://www.cpan.org --mirror-only --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::LunaSVG~0.02
           echo "PERL5LIB=$PERL5LIB" >> "$GITHUB_ENV"
-      - run: cpanm --verbose --installdeps .
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --verbose --installdeps .
       - run: perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/rmlui-perl"
       - run: make -j2 && make test && make install
       - name: Relocate the full native dependency chain
@@ -50,7 +50,7 @@ jobs:
       - name: Release archive, core Kwalitee, and disttest
         if: matrix.os == 'ubuntu-24.04' && matrix.perl == '5.44'
         run: |
-          cpanm Module::CPANTS::Analyse
+          cpanm --mirror https://www.cpan.org --mirror-only Module::CPANTS::Analyse
           make dist
           sh tools/check-dist.sh Alien-RmlUi-0.04.tar.gz
           perl tools/check-kwalitee.pl Alien-RmlUi-0.04.tar.gz
@@ -70,7 +70,7 @@ jobs:
         with:
           perl-version: '5.44'
       - run: sudo apt-get update && sudo apt-get install -y cmake pkg-config libfreetype-dev
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
       - name: Build independent native libraries and check the regression
         run: sh tools/build-system.sh "$RUNNER_TEMP/native" "${{ matrix.linkage }}"
       - name: Select system search paths
@@ -81,7 +81,7 @@ jobs:
           if [ '${{ matrix.discovery }}' = cmake ]; then
             rm "$RUNNER_TEMP/native/lib/pkgconfig/rmlui.pc"
           fi
-      - run: cpanm --verbose --installdeps .
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --verbose --installdeps .
       - name: Discover, build, and test installed distribution
         env:
           ALIEN_INSTALL_TYPE: system
@@ -104,12 +104,12 @@ jobs:
         with:
           distribution: strawberry
           perl-version: '5.42'
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
       - name: Set Perl dependency path
         shell: pwsh
         run: '"PERL5LIB=C:/rmlui-perl/lib/perl5;$env:PERL5LIB" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV'
-      - run: cpanm --local-lib C:/rmlui-perl Alien::FreeType Alien::LunaSVG~0.02
-      - run: cpanm --verbose --installdeps .
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --local-lib C:/rmlui-perl Alien::FreeType Alien::LunaSVG~0.02
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --verbose --installdeps .
       - run: perl Makefile.PL INSTALL_BASE=C:/rmlui-perl
       - run: gmake -j2
       - run: gmake test
@@ -131,10 +131,10 @@ jobs:
       - run: dnf -y install git gcc gcc-c++ make cmake pkgconf-pkg-config perl perl-devel perl-App-cpanminus tar gzip curl ca-certificates
       - uses: actions/checkout@v4
       - run: perl -V
-      - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
       - run: echo 'PERL5LIB=/tmp/rmlui-perl/lib/perl5' >> "$GITHUB_ENV"
-      - run: cpanm --local-lib /tmp/rmlui-perl Alien::FreeType Alien::LunaSVG~0.02
-      - run: cpanm --verbose --installdeps .
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --local-lib /tmp/rmlui-perl Alien::FreeType Alien::LunaSVG~0.02
+      - run: cpanm --mirror https://www.cpan.org --mirror-only --verbose --installdeps .
       - run: perl Makefile.PL INSTALL_BASE=/tmp/rmlui-perl && make -j2 && make test && make install
       - name: Verify lib layout and relocated flags
         run: |
@@ -158,17 +158,17 @@ jobs:
             set -eu
             perl -V
             c++ --version
-            cpanm --verbose ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
+            cpanm --mirror https://www.cpan.org --mirror-only --verbose ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
             # Avoid building CMake itself on BSD.
-            ALIEN_INSTALL_TYPE=system cpanm --verbose Alien::cmake3
+            ALIEN_INSTALL_TYPE=system cpanm --mirror https://www.cpan.org --mirror-only --verbose Alien::cmake3
             perl -MAlien::cmake3 -e 'die "Expected system CMake\n" unless Alien::cmake3->install_type eq "system"; print Alien::cmake3->exe, "\n"'
             prefix=$(mktemp -d /tmp/rmlui-perl.XXXXXX)
             export PERL5LIB="$prefix/lib/perl5"
             export ALIEN_INSTALL_TYPE=share
             export CMAKE_BUILD_PARALLEL_LEVEL=2
-            cpanm --verbose --local-lib "$prefix" Alien::FreeType Alien::LunaSVG~0.02
+            cpanm --mirror https://www.cpan.org --mirror-only --verbose --local-lib "$prefix" Alien::FreeType Alien::LunaSVG~0.02
             perl -MAlien::FreeType -MAlien::LunaSVG -e 'die "Expected bundled FreeType and LunaSVG\n" unless Alien::FreeType->install_type eq "share" && Alien::LunaSVG->install_type eq "share"; print "LunaSVG flags: ", Alien::LunaSVG->libs, "\n"'
-            cpanm --verbose --installdeps .
+            cpanm --mirror https://www.cpan.org --mirror-only --verbose --installdeps .
             perl Makefile.PL INSTALL_BASE="$prefix"
             make -j2
             make test
