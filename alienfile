@@ -164,7 +164,7 @@ probe sub {
 
 share {
     requires 'Alien::FreeType' => '0.01';
-    requires 'Alien::LunaSVG' => '0.01';
+    requires 'Alien::LunaSVG' => '0.02';
     start_url 'https://github.com/mikke89/RmlUi/archive/refs/tags/6.3.tar.gz';
     # Published by xmake-repo in packages/r/rmlui/xmake.lua.
     digest SHA256 => 'd977298bb6147610e5984d5db85ddf284020d655a8713913f6982074f1dbdede';

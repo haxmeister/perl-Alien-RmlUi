@@ -13,7 +13,7 @@ PXDE, Linux::Event, SDL3, or OpenGL.
 - Perl 5.16 or newer and the usual Perl extension build tools.
 - A C++17 compiler compatible with the Perl binding that will use RmlUi.
 - Alien::FreeType 0.01 or newer.
-- Alien::LunaSVG 0.01 or newer (LunaSVG 3.5.0, with PlutoVG in source builds).
+- Alien::LunaSVG 0.02 or newer (LunaSVG 3.5.0, with PlutoVG in source builds).
 - pkg-config or pkgconf. Alien::Build can supply missing build tools.
 - CMake for source builds. Alien::Build's CMake plugin manages this dependency.
 

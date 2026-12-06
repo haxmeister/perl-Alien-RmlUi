@@ -34,7 +34,7 @@ jobs:
         run: |
           export PERL5LIB="$RUNNER_TEMP/rmlui-perl/lib/perl5:${PERL5LIB:-}"
           ALIEN_INSTALL_TYPE=${{ matrix.freetype }} cpanm --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::FreeType
-          cpanm --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::LunaSVG
+          cpanm --local-lib "$RUNNER_TEMP/rmlui-perl" Alien::LunaSVG~0.02
           echo "PERL5LIB=$PERL5LIB" >> "$GITHUB_ENV"
       - run: cpanm --verbose --installdeps .
       - run: perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/rmlui-perl"
@@ -108,7 +108,7 @@ jobs:
       - name: Set Perl dependency path
         shell: pwsh
         run: '"PERL5LIB=C:/rmlui-perl/lib/perl5;$env:PERL5LIB" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV'
-      - run: cpanm --local-lib C:/rmlui-perl Alien::FreeType Alien::LunaSVG
+      - run: cpanm --local-lib C:/rmlui-perl Alien::FreeType Alien::LunaSVG~0.02
       - run: cpanm --verbose --installdeps .
       - run: perl Makefile.PL INSTALL_BASE=C:/rmlui-perl
       - run: gmake -j2
@@ -133,7 +133,7 @@ jobs:
       - run: perl -V
       - run: cpanm --notest ExtUtils::MakeMaker Alien::Build::MM ExtUtils::CBuilder ExtUtils::CppGuess Text::Patch
       - run: echo 'PERL5LIB=/tmp/rmlui-perl/lib/perl5' >> "$GITHUB_ENV"
-      - run: cpanm --local-lib /tmp/rmlui-perl Alien::FreeType Alien::LunaSVG
+      - run: cpanm --local-lib /tmp/rmlui-perl Alien::FreeType Alien::LunaSVG~0.02
       - run: cpanm --verbose --installdeps .
       - run: perl Makefile.PL INSTALL_BASE=/tmp/rmlui-perl && make -j2 && make test && make install
       - name: Verify lib layout and relocated flags

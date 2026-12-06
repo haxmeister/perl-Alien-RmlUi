@@ -43,9 +43,22 @@ if (Alien::RmlUi->install_type eq 'share') {
     print "Native share directory: $dist\n";
 }
 PERL
-my $status = system($^X, '-e', $check);
+# A multiline -e argument is not reliably passed through the Windows
+# command-line quoting rules. Write the child programs to real files.
+sub write_child {
+    my ($name, $source) = @_;
+    my $path = File::Spec->catfile($work, $name);
+    open my $fh, '>', $path or die "Cannot write $path: $!";
+    print {$fh} $source or die "Cannot write $path: $!";
+    close $fh or die "Cannot close $path: $!";
+    return $path;
+}
+
+my $check_file = write_child('check-installation.pl', $check);
+my $status = system { $^X } $^X, $check_file;
 if ($status == 0) {
-    $status = system($^X, '-MTest::Harness', '-e', 'runtests(@ARGV)', @tests);
+    my $harness = write_child('run-tests.pl', "use Test::Harness;\nruntests(\@ARGV);\n");
+    $status = system { $^X } $^X, $harness, @tests;
 }
 chdir $old or die "chdir $old: $!";
 die "Installed distribution test failed (status $status)\n" if $status != 0;

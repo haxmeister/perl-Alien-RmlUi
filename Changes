@@ -1,5 +1,6 @@
 0.04  Unreleased
-    - Enable native SVG support with Alien::LunaSVG 0.01 and retain FreeType.
+    - Enable native SVG support with Alien::LunaSVG 0.02 and retain FreeType.
+      Require the corrected PlutoVG static threading metadata on BSD.
     - Isolate SVG textures and geometry by RenderManager in bundled RmlUi 6.3.
       Verify source patch inputs and outputs; preserve upstream notices.
     - Reject native libraries that fail headless SVG rendering and ownership tests.

@@ -56,7 +56,7 @@ graphics backend, or an event loop.
 
 The source build uses static, position-independent libraries. These can
 be linked into shared Perl extensions. L<Alien::FreeType> supplies fonts.
-L<Alien::LunaSVG> 0.01 or newer supplies LunaSVG and its PlutoVG dependency.
+L<Alien::LunaSVG> 0.02 or newer supplies LunaSVG and its PlutoVG dependency.
 Use a compatible C++17 compiler and linker. No display server is required.
 
 =head1 INSTALLATION

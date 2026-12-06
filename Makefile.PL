@@ -23,7 +23,7 @@ WriteMakefile($abmm->mm_args(
     PREREQ_PM => {
         'Alien::Base'     => '2.84',
         'Alien::FreeType' => '0.01',
-        'Alien::LunaSVG'  => '0.01',
+        'Alien::LunaSVG'  => '0.02',
     },
     TEST_REQUIRES => {
         'Test::Alien::CPP' => '1.04',
